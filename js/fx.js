@@ -1,32 +1,17 @@
 // Screen feedback that works without sound: hit-stop, flash, trail, shake, score pop.
-// Vibration only where the browser supports it; sound only when switched on.
+// Vibration only where the browser supports it. Sound lives in audio.js.
 export function createFx(getSettings) {
   let frozen = 0, flash = 0, trail = 0, shake = 0, pop = 0;
-  let audio = null;
 
   function vibrate(ms) {
     if (getSettings().vibrate && navigator.vibrate) { try { navigator.vibrate(ms); } catch {} }
   }
 
-  function tick(freq) {
-    if (!getSettings().sound) return;
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.frequency.value = freq; o.type = 'triangle';
-      g.gain.setValueAtTime(0.25, audio.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.06);
-      o.connect(g).connect(audio.destination);
-      o.start(); o.stop(audio.currentTime + 0.07);
-    } catch {}
-  }
-
   return {
     onEvents(events) {
       for (const e of events) {
-        if (e === 'hit') { frozen = 0.03; flash = 1; vibrate(15); tick(620); }
+        if (e === 'hit') { frozen = 0.03; flash = 1; vibrate(15); }
         if (e === 'drive') trail = 0.35;
-        if (e === 'bounce') tick(420);
         if (e === 'point' || e === 'fault') { shake = 0.25; pop = 0.45; vibrate(40); }
       }
     },
@@ -43,6 +28,5 @@ export function createFx(getSettings) {
       const a = shake * 24;
       return { dx: (Math.random() - 0.5) * a, dy: (Math.random() - 0.5) * a };
     },
-    unlockAudio() { if (getSettings().sound && !audio) tick(1); },
   };
 }

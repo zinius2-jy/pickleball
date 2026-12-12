@@ -1,4 +1,4 @@
-const DEFAULTS = { vibrate: true, sound: false, tutorialSeen: false };
+const DEFAULTS = { vibrate: true, sound: false, music: true, tutorialSeen: false };
 
 // Wraps localStorage; if it is blocked (e.g. private browsing) values live in memory only.
 export function createStorage(ls) {

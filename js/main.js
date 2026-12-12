@@ -3,6 +3,7 @@ import { createSwipeTracker } from './swipe.js';
 import { computeLayout } from './layout.js';
 import { render } from './render.js';
 import { createFx } from './fx.js';
+import { createAudio, soundsFor } from './audio.js';
 import { createStorage } from './storage.js';
 
 const canvas = document.getElementById('game');
@@ -10,6 +11,7 @@ const ctx = canvas.getContext('2d');
 const storage = createStorage();
 let settings = storage.getSettings();
 const fx = createFx(() => settings);
+const audio = createAudio(() => settings);
 const tracker = createSwipeTracker();
 
 let best = storage.getBest();
@@ -44,7 +46,7 @@ resize();
 const downs = new Map();
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  fx.unlockAudio();
+  audio.unlock();
   downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
   tracker.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 });
@@ -70,17 +72,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) state
 const menu = document.getElementById('menu');
 const vib = document.getElementById('opt-vibrate');
 const snd = document.getElementById('opt-sound');
+const mus = document.getElementById('opt-music');
+const sndBtn = document.getElementById('snd');
 function syncMenu() {
   vib.textContent = `진동 ${settings.vibrate ? '켬' : '끔'}`;
   snd.textContent = `소리 ${settings.sound ? '켬' : '끔'}`;
+  // mus/sndBtn may be missing if an older cached index.html is paired with this script.
+  if (mus) mus.textContent = `음악 ${settings.music ? '켬' : '끔'}`;
+  if (sndBtn) { sndBtn.textContent = settings.sound ? '🔊' : '🔇'; sndBtn.setAttribute('aria-label', settings.sound ? '소리 끄기' : '소리 켜기'); }
 }
+function toggleSound() { storage.setSettings({ sound: !settings.sound }); settings = storage.getSettings(); syncMenu(); audio.unlock(); }
 document.getElementById('gear').addEventListener('click', () => {
   menu.hidden = !menu.hidden;
   if (!menu.hidden) state = pause(state);
   syncMenu();
 });
 vib.addEventListener('click', () => { storage.setSettings({ vibrate: !settings.vibrate }); settings = storage.getSettings(); syncMenu(); });
-snd.addEventListener('click', () => { storage.setSettings({ sound: !settings.sound }); settings = storage.getSettings(); syncMenu(); fx.unlockAudio(); });
+snd.addEventListener('click', toggleSound);
+if (sndBtn) sndBtn.addEventListener('click', toggleSound);
+if (mus) mus.addEventListener('click', () => { storage.setSettings({ music: !settings.music }); settings = storage.getSettings(); syncMenu(); audio.unlock(); });
 if (!navigator.vibrate) vib.hidden = true;
 syncMenu();
 
@@ -94,6 +104,7 @@ function frame(now) {
     state = update(state, dt, input);
     input = { swipe: null, tap: false };
     fx.onEvents(state.events);
+    for (const name of soundsFor(state.events, state)) audio.play(name);
   }
   if (state.events.includes('drive')) trail.length = 0;
   trail.push({ x: state.ball.x, y: state.ball.y, z: state.ball.z });
@@ -102,6 +113,7 @@ function frame(now) {
   if (state.level > best) { best = state.level; storage.setBest(best); }
   if (state.tutorialSeen && !settings.tutorialSeen) { storage.setSettings({ tutorialSeen: true }); settings = storage.getSettings(); }
 
+  audio.update(state.phase, !menu.hidden || layout.rotateHint, document.hidden);
   render(ctx, layout, state, fx, { best, t, trail });
   requestAnimationFrame(frame);
 }
