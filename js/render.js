@@ -154,9 +154,9 @@ function drawBall(ctx, Lo, ball, fx, trailPts) {
   if (fx.flash > 0) { ctx.beginPath(); ctx.arc(p.sx, p.sy, r * (1 + fx.flash), 0, Math.PI * 2); ctx.fillStyle = `rgba(255,255,255,${fx.flash})`; ctx.fill(); }
 }
 
-function text(ctx, str, x, y, size, color = COLORS.text, weight = 700) {
+function text(ctx, str, x, y, size, color = COLORS.text, weight = 700, align = 'center') {
   ctx.font = `${weight} ${size}px system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.textAlign = align; ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillText(str, x + 1.5, y + 2);
   ctx.fillStyle = color; ctx.fillText(str, x, y);
 }
@@ -167,8 +167,10 @@ function drawHud(ctx, Lo, s, fx) {
   const u = Math.min(Lo.w, Lo.h * 0.6) / 20;
   const y = Lo.hudY;
   const popScale = 1 + fx.pop * 0.8;
-  text(ctx, `나 ${s.match.score.player}  :  ${s.match.score.ai} 상대`, Lo.w / 2, y, u * 1.25 * popScale);
-  ctx.save(); ctx.globalAlpha = 0.85; text(ctx, `레벨 ${s.level}`, u * 3, y, u * 0.8, '#fff', 600); ctx.restore();
+  // Top left: score, and the level under it.
+  const x = u * 0.9;
+  text(ctx, `나 ${s.match.score.player} : ${s.match.score.ai} 상대`, x, y, u * 1.15 * popScale, COLORS.text, 700, 'left');
+  ctx.save(); ctx.globalAlpha = 0.85; text(ctx, `레벨 ${s.level}`, x, y + u * 1.35, u * 0.75, '#fff', 600, 'left'); ctx.restore();
 }
 
 function formatTime(sec) {
