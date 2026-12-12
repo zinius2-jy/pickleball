@@ -1,3 +1,4 @@
+html { --sat: env(safe-area-inset-top, 0px); }
 html, body {
   margin: 0; height: 100%; overflow: hidden; background: #2f6e4f;
   touch-action: none; overscroll-behavior: none;

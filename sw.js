@@ -1,4 +1,6 @@
 // Offline support: cache the whole game on install, serve from cache first.
+// Files are fetched past the HTTP cache so a new CACHE name always stores the new build.
+// Bump CACHE whenever any file changes.
 const CACHE = 'pb-v1';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
@@ -8,7 +10,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

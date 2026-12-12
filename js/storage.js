@@ -1,7 +1,8 @@
 const DEFAULTS = { vibrate: true, sound: false, tutorialSeen: false };
 
 // Wraps localStorage; if it is blocked (e.g. private browsing) values live in memory only.
-export function createStorage(ls = globalThis.localStorage) {
+export function createStorage(ls) {
+  if (ls === undefined) { try { ls = globalThis.localStorage; } catch { ls = null; } }
   const mem = new Map();
   const get = (k) => { try { const v = ls.getItem(k); if (v !== null) return v; } catch {} return mem.has(k) ? mem.get(k) : null; };
   const set = (k, v) => { mem.set(k, v); try { ls.setItem(k, v); } catch {} };

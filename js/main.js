@@ -25,7 +25,8 @@ function resize() {
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  layout = computeLayout(w, h);
+  const insetTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
+  layout = computeLayout(w, h, insetTop);
   if (layout.rotateHint) state = pause(state);
 }
 window.addEventListener('resize', resize);
@@ -49,6 +50,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (swipe.kind === 'hit') input.swipe = swipe;
   if (isTap || menuPhase) input.tap = true;
 });
+canvas.addEventListener('pointermove', (e) => tracker.move(e.pointerId, e.clientX, e.clientY, e.timeStamp));
 canvas.addEventListener('pointercancel', (e) => { downs.delete(e.pointerId); tracker.cancel(e.pointerId); });
 document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('contextmenu', (e) => e.preventDefault());

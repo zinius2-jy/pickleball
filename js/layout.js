@@ -3,11 +3,13 @@ const VIEW_HALF_L = 7.4; // metres shown beyond the net on each side
 const VIEW_HALF_W = 3.7;
 const FAR_SCALE = 0.72;
 
-export function computeLayout(w, h) {
+// insetTop: the notch / status-bar height in CSS px (env(safe-area-inset-top)).
+export function computeLayout(w, h, insetTop = 0) {
   const rotateHint = w > h;
-  const top = h * 0.11, bottom = h * 0.84;
+  const hudY = insetTop + Math.max(28, h * 0.045);
+  const top = Math.max(h * 0.11, hudY + 34), bottom = h * 0.84;
   const scale = (w / 2) / VIEW_HALF_W; // px per metre at the near baseline
-  return { w, h, rotateHint, scale, originX: w / 2, top, bottom };
+  return { w, h, rotateHint, scale, originX: w / 2, top, bottom, hudY };
 }
 
 export function project(L, x, y, z) {

@@ -51,7 +51,7 @@ export function pause(s) {
 }
 
 function endPoint(s, result) {
-  const events = [...s.events, result.reason === 'kitchen' || result.reason === 'serve-fault' ? 'fault' : 'point'];
+  const events = [...s.events, result.reason === 'kitchen' || result.reason === 'serve-fault' || result.reason === 'return-volley' ? 'fault' : 'point'];
   return { ...s, match: awardPoint(s.match, result.winner), lastResult: result, phase: 'pointEnd', timer: 0, events };
 }
 
@@ -151,12 +151,15 @@ function updateRally(s, dt, input) {
   s = { ...s, pendingSwipe: pending };
   const comingToPlayer = s.ball.y > 0 && s.ball.vy > 0 && s.rally.lastHitter === 'ai';
   if (pending && comingToPlayer && inReach(s.ball, s.player)) {
-    s = { ...s, pendingSwipe: null };
-    if (mustBounceFirst(s.rally, predictLanding(s.ball).y)) {
-      return endPoint(s, { winner: 'ai', reason: 'kitchen' });
+    if (!mustBounceFirst(s.rally, predictLanding(s.ball).y)) {
+      s = strike({ ...s, pendingSwipe: null }, 'player', pending.swipe, timingOf(s.ball));
+      return { ...s, rally: hit(s.rally, 'player') };
     }
-    s = strike(s, 'player', pending.swipe, timingOf(s.ball));
-    return { ...s, rally: hit(s.rally, 'player') };
+    // Only a swipe made right now, at a ball that must bounce first, is a fault.
+    // A buffered early swipe keeps waiting (and may expire as a whiff).
+    if (pending.age === 0) {
+      return endPoint({ ...s, pendingSwipe: null }, { winner: 'ai', reason: s.rally.isServe ? 'return-volley' : 'kitchen' });
+    }
   }
 
   // AI strike as soon as the ball is in its reach and allowed; it lets balls that will land out go.

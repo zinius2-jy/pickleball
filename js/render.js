@@ -18,7 +18,7 @@ const COLORS = {
 const W = CFG.COURT_HALF_W, L = CFG.COURT_HALF_L, K = CFG.KITCHEN;
 
 const RESULT_TEXT = {
-  out: '아웃!', net: '네트!', kitchen: '키친 폴트!', 'serve-fault': '서브 폴트!',
+  out: '아웃!', net: '네트!', kitchen: '키친 폴트!', 'serve-fault': '서브 폴트!', 'return-volley': '서브는 튄 다음에!',
 };
 
 function poly(ctx, Lo, pts, fill) {
@@ -103,7 +103,7 @@ function dim(ctx, Lo) { ctx.fillStyle = COLORS.dim; ctx.fillRect(0, 0, Lo.w, Lo.
 
 function drawHud(ctx, Lo, s, fx) {
   const u = Math.min(Lo.w, Lo.h * 0.6) / 20;
-  const y = Lo.top * 0.5;
+  const y = Lo.hudY;
   const popScale = 1 + fx.pop * 0.8;
   text(ctx, `나 ${s.match.score.player}  :  ${s.match.score.ai} 상대`, Lo.w / 2, y, u * 1.25 * popScale);
   ctx.save(); ctx.globalAlpha = 0.85; text(ctx, `레벨 ${s.level}`, u * 3, y, u * 0.8, '#fff', 600); ctx.restore();
