@@ -1,4 +1,5 @@
 // All sound is synthesised with WebAudio: no files to download, works offline.
+import { synthGrunt } from './voice.js';
 
 // Which sounds a frame's game events should make.
 // After a hit the ball heads away from the hitter: towards y<0 means I hit it.
@@ -81,30 +82,29 @@ export function createAudio(getSettings) {
     src.start(t); src.stop(t + dur + 0.02);
   }
 
-  // A tennis-style grunt: a buzzy voice (sawtooth) shaped by vowel formants, with a breathy "h" onset.
-  const VOWELS = { a: [[800, 6, 1], [1150, 8, 0.5], [2900, 10, 0.18]], u: [[550, 6, 1], [1000, 8, 0.4], [2500, 10, 0.12]] };
-  function grunt(pitch, dur, gain, vowel) {
-    const t = ctx.currentTime + 0.01;
-    const p = pitch * (0.94 + Math.random() * 0.12); // a little different every time
-    const o = ctx.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(p * 1.18, t);
-    o.frequency.exponentialRampToValueAtTime(p, t + 0.05);
-    o.frequency.exponentialRampToValueAtTime(p * 0.72, t + dur);
-    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3500;
-    const out = ctx.createGain();
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.exponentialRampToValueAtTime(gain, t + 0.02);
-    out.gain.setValueAtTime(gain, t + dur * 0.45);
-    out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(soft);
-    for (const [f, q, g] of VOWELS[vowel]) {
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-      const fg = ctx.createGain(); fg.gain.value = g * 3;
-      soft.connect(bp).connect(fg).connect(out);
+  // A tennis-style grunt: a synthesized voice (voice.js) with a short court reverb.
+  // Me: close and dry. Opponent: farther away, so quieter and more reverb.
+  let room = null;
+  function roomVerb() {
+    if (room) return room;
+    const len = Math.floor(ctx.sampleRate * 0.35), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) * 0.5;
     }
-    out.connect(master);
-    o.start(t); o.stop(t + dur + 0.03);
-    hiss(t - 0.005, 0.06, gain * 0.5, 1800); // the "h"
+    room = ctx.createConvolver(); room.buffer = ir; room.connect(master);
+    return room;
+  }
+  function grunt(voice, shot, dry, wet) {
+    const samples = synthGrunt(voice, shot, ctx.sampleRate);
+    const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    buf.getChannelData(0).set(samples);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = dry;
+    const w = ctx.createGain(); w.gain.value = wet;
+    src.connect(g).connect(master);
+    src.connect(w).connect(roomVerb());
+    src.start(ctx.currentTime + 0.01);
   }
 
   function notes(seq, gap, type, gain, lastLen) {
@@ -118,10 +118,10 @@ export function createAudio(getSettings) {
     drive() { const t = ctx.currentTime; tone(t, 1300, 700, 0.09, 'triangle', 0.6); tone(t, 650, 380, 0.06, 'sine', 0.35); hiss(t, 0.035, 0.45, 3000); },
     bounce() { const t = ctx.currentTime; tone(t, 260, 120, 0.08, 'sine', 0.45); hiss(t, 0.015, 0.1, 800); },
     // Me: lower voice, close by. Opponent: higher voice, farther away (quieter).
-    'grunt-me-drive'() { grunt(165, 0.3, 0.55, 'a'); },
-    'grunt-me-dink'() { grunt(175, 0.13, 0.28, 'u'); },
-    'grunt-ai-drive'() { grunt(235, 0.28, 0.32, 'a'); },
-    'grunt-ai-dink'() { grunt(245, 0.12, 0.17, 'u'); },
+    'grunt-me-drive'() { grunt('me', 'drive', 0.55, 0.12); },
+    'grunt-me-dink'() { grunt('me', 'dink', 0.3, 0.06); },
+    'grunt-ai-drive'() { grunt('ai', 'drive', 0.28, 0.16); },
+    'grunt-ai-dink'() { grunt('ai', 'dink', 0.15, 0.08); },
     'win-point'() { notes([84, 91], 0.09, 'square', 0.08, 0.22); },
     'lose-point'() { notes([76, 71], 0.11, 'triangle', 0.2, 0.25); },
     'win-match'() { notes([72, 76, 79, 84], 0.12, 'square', 0.09, 0.5); },
