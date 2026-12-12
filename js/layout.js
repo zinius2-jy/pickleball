@@ -1,7 +1,10 @@
-// Maps court metres to screen pixels with a light perspective (far side smaller).
+// Maps court metres to screen pixels like a camera behind and above the near baseline:
+// things shrink with distance (1/depth), so the far court is smaller and flatter.
 const VIEW_HALF_L = 7.4; // metres shown beyond the net on each side
 const VIEW_HALF_W = 3.7;
-const FAR_SCALE = 0.72;
+const FAR_SCALE = 0.55;  // far edge drawn at this fraction of the near edge's size
+const D_NEAR = (2 * VIEW_HALF_L) * FAR_SCALE / (1 - FAR_SCALE); // camera distance to the near edge, metres
+const HEIGHT_K = 0.85;   // heights drawn slightly squashed, as before
 
 // insetTop: the notch / status-bar height in CSS px (env(safe-area-inset-top)).
 export function computeLayout(w, h, insetTop = 0) {
@@ -14,8 +17,9 @@ export function computeLayout(w, h, insetTop = 0) {
 }
 
 export function project(L, x, y, z) {
-  const t = (y + VIEW_HALF_L) / (2 * VIEW_HALF_L); // 0 far .. 1 near
-  const r = FAR_SCALE + (1 - FAR_SCALE) * t;
-  const groundY = L.top + t * (L.bottom - L.top);
-  return { sx: L.originX + x * L.scale * r, sy: groundY - z * L.scale * r * 0.85, r };
+  const depth = D_NEAR + (VIEW_HALF_L - y); // distance from the camera
+  const r = D_NEAR / depth;                  // 1 at the near edge, FAR_SCALE at the far edge
+  // Ground rows: near edge at L.bottom, far edge at L.top, spaced like 1/depth.
+  const groundY = L.bottom - (1 - r) / (1 - FAR_SCALE) * (L.bottom - L.top);
+  return { sx: L.originX + x * L.scale * r, sy: groundY - z * L.scale * r * HEIGHT_K, r };
 }

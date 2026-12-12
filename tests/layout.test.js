@@ -9,3 +9,14 @@ test('height lifts ball up the screen', () => { const L = computeLayout(390, 844
 test('hud clears the notch', () => { const L = computeLayout(390, 844, 47); assert(L.hudY - 20 >= 47, 'hudY ' + L.hudY); const far = project(L, 0, -7.4, 0); assert(far.sy > L.hudY + 20); });
 test('bogus zero height does not trap on rotate hint', () => assert(!computeLayout(390, 0).rotateHint));
 test('near-square portrait-ish size shows no rotate hint', () => assert(!computeLayout(420, 400).rotateHint));
+test('far baseline is drawn about half as wide as the near one', () => {
+  const L = computeLayout(390, 844);
+  const w = (y) => project(L, 3.05, y, 0).sx - project(L, -3.05, y, 0).sx;
+  const k = w(-6.705) / w(6.705);
+  assert(k > 0.45 && k < 0.62, 'ratio ' + k);
+});
+test('far half is foreshortened: shorter on screen than the near half', () => {
+  const L = computeLayout(390, 844);
+  const far = project(L, 0, -6.705, 0).sy, net = project(L, 0, 0, 0).sy, near = project(L, 0, 6.705, 0).sy;
+  assert(net - far < 0.75 * (near - net), `far ${net - far} near ${near - net}`);
+});
