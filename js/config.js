@@ -1,0 +1,18 @@
+export const CFG = {
+  COURT_HALF_W: 3.05,
+  COURT_HALF_L: 6.705,
+  KITCHEN: 2.13,
+  NET_H: 0.86,
+  GRAVITY: 9.8,
+  BOUNCE_Z: 0.6,
+  BOUNCE_XY: 0.85,
+  WIN_SCORE: 5,
+  SERVE_EVERY: 2,
+  MAX_DT: 0.05,
+  REACH: 1.0,
+  REACH_Z: 2.0,
+  PLAYER_SPEED: 4.5,
+  DINK_T: 0.9,
+  DRIVE_T: 0.75,
+  DRIVE_MIN_STRENGTH: 0.55,
+};

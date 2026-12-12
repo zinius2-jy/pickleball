@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>tests</title></head>
+<body><pre id="out">running</pre>
+<script type="module">
+import { run } from './harness.js';
+const files = ['court', 'physics', 'swipe', 'shot', 'rules', 'ai', 'game', 'storage', 'layout'];
+const loadErrors = [];
+for (const f of files) {
+  const url = `./${f}.test.js`;
+  const exists = (await fetch(url, { method: 'HEAD', cache: 'no-store' })).ok;
+  if (!exists) continue;
+  try { await import(url); }
+  catch (e) { loadErrors.push(`FAIL load ${f}: ${e.message}`); }
+}
+const r = run();
+const lines = [...loadErrors, ...r.lines, `RESULT passed=${r.passed} failed=${r.failed + loadErrors.length}`];
+document.getElementById('out').textContent = '\n' + lines.join('\n') + '\n';
+</script></body></html>
