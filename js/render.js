@@ -60,20 +60,80 @@ function drawNet(ctx, Lo) {
   ctx.lineWidth = Math.max(2, Lo.scale * 0.06); ctx.strokeStyle = '#fff'; ctx.stroke();
 }
 
-function drawPlayer(ctx, Lo, pos, color, facingUp, glow) {
-  const p = project(Lo, pos.x, pos.y, 0);
-  const r = Lo.scale * 0.32 * p.r;
-  ctx.beginPath(); ctx.ellipse(p.sx, p.sy, r * 1.1, r * 0.45, 0, 0, Math.PI * 2); ctx.fillStyle = COLORS.shadow; ctx.fill();
+// Per-side animation memory: walk cycle from distance moved, swing from the last hit.
+const anim = { player: { x: 0, y: 0, phase: 0, moving: 0, swingT: -9 }, ai: { x: 0, y: 0, phase: 0, moving: 0, swingT: -9 } };
+const SKIN = '#f2c29b', HAIR = '#3b2a20', SHORTS = '#26324a', SHOE = '#f4f4f4';
+
+function stroke(ctx, a, b, width, color) {
+  ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy);
+  ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.stroke();
+}
+
+// A small person: back view for me (facing the net, up the screen), front view for the opponent.
+function drawPlayer(ctx, Lo, pos, color, facingUp, glow, a, now) {
+  const P = (z, dx = 0, dy = 0) => project(Lo, pos.x + dx, pos.y + dy, z);
+  const foot = P(0);
+  const m = Lo.scale * foot.r; // px per metre at this depth
+  ctx.beginPath(); ctx.ellipse(foot.sx, foot.sy, m * 0.42, m * 0.16, 0, 0, Math.PI * 2); ctx.fillStyle = COLORS.shadow; ctx.fill();
   if (glow) {
-    ctx.beginPath(); ctx.ellipse(p.sx, p.sy, Lo.scale * CFG.REACH * p.r, Lo.scale * CFG.REACH * p.r * 0.45, 0, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.ellipse(foot.sx, foot.sy, Lo.scale * CFG.REACH * foot.r, Lo.scale * CFG.REACH * foot.r * 0.45, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fill();
   }
-  const body = project(Lo, pos.x, pos.y, 1.0);
-  ctx.beginPath(); ctx.arc(body.sx, body.sy, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
-  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.stroke();
-  const paddle = project(Lo, pos.x + 0.45, pos.y + (facingUp ? -0.1 : 0.1), 1.0);
-  ctx.beginPath(); ctx.ellipse(paddle.sx, paddle.sy, r * 0.45, r * 0.6, 0, 0, Math.PI * 2);
+  const side = facingUp ? 1 : -1; // racket hand appears on screen right for me, left for the opponent
+  const stride = 0.2 * a.moving * Math.sin(a.phase);
+
+  // legs + shoes
+  const hipL = P(0.62, -0.09), hipR = P(0.62, 0.09);
+  const footL = P(0.04, -0.12, stride), footR = P(0.04, 0.12, -stride);
+  stroke(ctx, hipL, footL, m * 0.11, SKIN); stroke(ctx, hipR, footR, m * 0.11, SKIN);
+  stroke(ctx, footL, P(0, -0.12, stride), m * 0.13, SHOE); stroke(ctx, footR, P(0, 0.12, -stride), m * 0.13, SHOE);
+  // shorts and shirt
+  stroke(ctx, P(0.6), P(0.82), m * 0.3, SHORTS);
+  stroke(ctx, P(0.86), P(1.3), m * 0.34, color);
+
+  // arms: free arm hangs, racket arm swings up after a hit
+  const sh = P(1.3), shFree = { sx: sh.sx - side * m * 0.15, sy: sh.sy }, shRacket = { sx: sh.sx + side * m * 0.15, sy: sh.sy };
+  const armLen = m * 0.5;
+  const handFree = { sx: shFree.sx - side * armLen * 0.35, sy: shFree.sy + armLen * 0.92 };
+  stroke(ctx, shFree, handFree, m * 0.09, SKIN);
+  const age = now - a.swingT;
+  const k = age >= 0 && age < 0.3 ? Math.sin((age / 0.3) * Math.PI) : 0; // 0 → 1 → 0
+  const ang = 0.7 + k * 1.9; // radians from straight down, swinging outward and up
+  const hand = { sx: shRacket.sx + side * armLen * Math.sin(ang), sy: shRacket.sy + armLen * Math.cos(ang) };
+  stroke(ctx, shRacket, hand, m * 0.09, SKIN);
+  // paddle: short handle then a round face, continuing the arm's line
+  const dx = (hand.sx - shRacket.sx) / armLen, dy = (hand.sy - shRacket.sy) / armLen;
+  const face = { sx: hand.sx + dx * m * 0.22, sy: hand.sy + dy * m * 0.22 };
+  stroke(ctx, hand, face, m * 0.05, '#333');
+  ctx.beginPath(); ctx.ellipse(face.sx + dx * m * 0.08, face.sy + dy * m * 0.08, m * 0.12, m * 0.15, Math.atan2(dy, dx) + Math.PI / 2, 0, Math.PI * 2);
   ctx.fillStyle = '#222'; ctx.fill();
+
+  // neck + head
+  const head = P(1.55), hr = m * 0.15;
+  stroke(ctx, P(1.3), P(1.42), m * 0.09, SKIN);
+  ctx.beginPath(); ctx.arc(head.sx, head.sy, hr, 0, Math.PI * 2); ctx.fillStyle = facingUp ? HAIR : SKIN; ctx.fill();
+  if (facingUp) {
+    // back of the head: mostly hair, a bit of neck skin at the bottom
+    ctx.beginPath(); ctx.arc(head.sx, head.sy, hr, Math.PI * 0.2, Math.PI * 0.8); ctx.closePath(); ctx.fillStyle = SKIN; ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.arc(head.sx, head.sy, hr, Math.PI * 1.05, Math.PI * 1.95); ctx.closePath(); ctx.fillStyle = HAIR; ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(head.sx - hr * 0.38, head.sy + hr * 0.1, Math.max(1, hr * 0.12), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(head.sx + hr * 0.38, head.sy + hr * 0.1, Math.max(1, hr * 0.12), 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function updateAnim(s, now) {
+  for (const who of ['player', 'ai']) {
+    const a = anim[who], p = s[who];
+    const d = Math.hypot(p.x - a.x, p.y - a.y);
+    if (d > 0.5) { a.x = p.x; a.y = p.y; continue; } // teleport (new point): no walk step
+    a.phase += d * 9;
+    a.moving += ((d > 0.002 ? 1 : 0) - a.moving) * 0.25;
+    a.x = p.x; a.y = p.y;
+  }
+  // After a hit the ball heads away from the hitter: towards y<0 means I hit it.
+  if (s.events.includes('hit')) anim[s.ball.vy < 0 ? 'player' : 'ai'].swingT = now;
 }
 
 function drawBall(ctx, Lo, ball, fx, trailPts) {
@@ -132,9 +192,10 @@ export function render(ctx, Lo, s, fx, ui) {
 
   const comingToPlayer = s.rally && s.ball.vy > 0 && s.rally.lastHitter === 'ai' && s.ball.y > 0;
   const glow = comingToPlayer && Math.hypot(s.ball.x - s.player.x, s.ball.y - s.player.y) <= CFG.REACH * 1.2;
+  updateAnim(s, ui.t);
   const items = [
-    { y: s.ai.y, draw: () => drawPlayer(ctx, Lo, s.ai, COLORS.ai, false, false) },
-    { y: s.player.y, draw: () => drawPlayer(ctx, Lo, s.player, COLORS.me, true, glow) },
+    { y: s.ai.y, draw: () => drawPlayer(ctx, Lo, s.ai, COLORS.ai, false, false, anim.ai, ui.t) },
+    { y: s.player.y, draw: () => drawPlayer(ctx, Lo, s.player, COLORS.me, true, glow, anim.player, ui.t) },
     { y: s.ball.y + 0.01, draw: () => drawBall(ctx, Lo, s.ball, fx, ui.trail) },
   ].sort((a, b) => a.y - b.y);
   // Things beyond the net are drawn before it, the rest after.
