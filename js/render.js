@@ -190,5 +190,6 @@ export function render(ctx, Lo, s, fx, ui) {
   if (Lo.rotateHint) {
     ctx.fillStyle = '#163a2a'; ctx.fillRect(0, 0, Lo.w, Lo.h);
     text(ctx, '세로로 돌려주세요', Lo.w / 2, Lo.h / 2, Math.min(Lo.w, Lo.h) / 12);
+    text(ctx, '(탭하면 그냥 하기)', Lo.w / 2, Lo.h / 2 + Math.min(Lo.w, Lo.h) / 8, Math.min(Lo.w, Lo.h) / 22);
   }
 }

@@ -7,3 +7,5 @@ test('far side projects higher and smaller', () => { const L = computeLayout(390
 test('court fits on screen', () => { const L = computeLayout(390, 844); for (const [x, y] of [[-3.05, -6.705], [3.05, 6.705]]) { const p = project(L, x, y, 0); assert(p.sx >= 0 && p.sx <= 390 && p.sy >= 0 && p.sy <= 844, JSON.stringify(p)); } });
 test('height lifts ball up the screen', () => { const L = computeLayout(390, 844); assert(project(L, 0, 3, 1).sy < project(L, 0, 3, 0).sy); });
 test('hud clears the notch', () => { const L = computeLayout(390, 844, 47); assert(L.hudY - 20 >= 47, 'hudY ' + L.hudY); const far = project(L, 0, -7.4, 0); assert(far.sy > L.hudY + 20); });
+test('bogus zero height does not trap on rotate hint', () => assert(!computeLayout(390, 0).rotateHint));
+test('near-square portrait-ish size shows no rotate hint', () => assert(!computeLayout(420, 400).rotateHint));

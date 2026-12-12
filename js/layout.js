@@ -5,7 +5,8 @@ const FAR_SCALE = 0.72;
 
 // insetTop: the notch / status-bar height in CSS px (env(safe-area-inset-top)).
 export function computeLayout(w, h, insetTop = 0) {
-  const rotateHint = w > h;
+  // Only clearly landscape sizes; a bogus 0 height (some in-app browsers at load) never traps the player.
+  const rotateHint = h > 0 && w > h * 1.2;
   const hudY = insetTop + Math.max(28, h * 0.045);
   const top = Math.max(h * 0.11, hudY + 34), bottom = h * 0.84;
   const scale = (w / 2) / VIEW_HALF_W; // px per metre at the near baseline

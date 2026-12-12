@@ -18,6 +18,8 @@ let layout = computeLayout(window.innerWidth, window.innerHeight);
 let input = { swipe: null, tap: false };
 const trail = [];
 let t = 0, last = performance.now();
+let hintDismissed = false; // a tap on the rotate hint lets the player continue anyway
+let lastW = 0, lastH = 0;
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -26,10 +28,16 @@ function resize() {
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const insetTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
+  const wasLandscape = lastW > lastH;
+  lastW = w; lastH = h;
+  if ((w > h) !== wasLandscape) hintDismissed = false;
   layout = computeLayout(w, h, insetTop);
+  if (hintDismissed) layout.rotateHint = false;
   if (layout.rotateHint) state = pause(state);
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 resize();
 
 // --- touch input: first finger only; taps and swipes ---
@@ -44,6 +52,7 @@ canvas.addEventListener('pointerup', (e) => {
   e.preventDefault();
   const d = downs.get(e.pointerId); downs.delete(e.pointerId);
   const swipe = tracker.up(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+  if (layout.rotateHint) { hintDismissed = true; layout.rotateHint = false; return; }
   if (!swipe) return;
   const menuPhase = state.phase === 'title' || state.phase === 'matchEnd' || state.phase === 'paused';
   const isTap = d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 20 && e.timeStamp - d.t < 300;
@@ -78,6 +87,8 @@ syncMenu();
 // --- main loop ---
 function frame(now) {
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; t += dt;
+  // Some browsers report a wrong size at load and never fire resize: re-check every frame.
+  if (window.innerWidth !== lastW || window.innerHeight !== lastH) resize();
   fx.update(dt);
   if (!layout.rotateHint && menu.hidden && !fx.frozen) {
     state = update(state, dt, input);
@@ -98,6 +109,9 @@ requestAnimationFrame(frame);
 
 // Offline support. If registration fails the game still runs online.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // When a new version takes over an already-controlled page, reload once so the new code runs.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
