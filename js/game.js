@@ -171,7 +171,7 @@ function updateRally(s, dt, input) {
 }
 
 export function update(s, dt, input) {
-  dt = Math.min(dt, CFG.MAX_DT);
+  dt = Math.max(0, Math.min(dt, CFG.MAX_DT));
   s = { ...s, events: [] };
   switch (s.phase) {
     case 'title':

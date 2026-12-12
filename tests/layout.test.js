@@ -1,0 +1,8 @@
+import { test, assert } from './harness.js';
+import { computeLayout, project } from '../js/layout.js';
+
+test('layout landscape', () => assert(computeLayout(800, 400).rotateHint));
+test('layout portrait', () => assert(!computeLayout(390, 844).rotateHint));
+test('far side projects higher and smaller', () => { const L = computeLayout(390, 844); const near = project(L, 0, 5, 0), far = project(L, 0, -5, 0); assert(far.sy < near.sy && far.r < near.r); });
+test('court fits on screen', () => { const L = computeLayout(390, 844); for (const [x, y] of [[-3.05, -6.705], [3.05, 6.705]]) { const p = project(L, x, y, 0); assert(p.sx >= 0 && p.sx <= 390 && p.sy >= 0 && p.sy <= 844, JSON.stringify(p)); } });
+test('height lifts ball up the screen', () => { const L = computeLayout(390, 844); assert(project(L, 0, 3, 1).sy < project(L, 0, 3, 0).sy); });
