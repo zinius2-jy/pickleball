@@ -94,5 +94,10 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
+// Offline support. If registration fails the game still runs online.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
 // Read-only hook for automated checks.
 window.__pb = { get state() { return state; }, get t() { return t; }, get input() { return input; } };
