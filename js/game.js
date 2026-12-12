@@ -34,13 +34,13 @@ function setupServe(s) {
   };
 }
 
-export function createState({ level, rng, tutorialSeen }) {
+export function createState({ level, rng, tutorialSeen, manual = false }) {
   const base = {
     phase: 'title', match: createMatch(), rally: null,
     ball: { x: 0, y: SERVE_Y - 0.3, z: 1.0, vx: 0, vy: 0, vz: 0 },
     player: { ...PLAYER_HOME }, ai: { ...AI_HOME },
     level, time: 0, timer: 0, aiTimer: 0, lastResult: null, events: [], rng,
-    tutorialSeen, prevPhase: null, pendingSwipe: null,
+    tutorialSeen, prevPhase: null, pendingSwipe: null, manual,
   };
   return { ...setupServe(base), phase: 'title' };
 }
@@ -98,7 +98,17 @@ function clampSide(y, sign) {
   return sign > 0 ? clamp(y, 2.3, 6.5) : clamp(y, -6.5, -2.3);
 }
 
-function movePlayers(s, dt) {
+// Manual mode: the left-thumb stick (screen right = +x, screen down = +y) steers the player.
+function stickMove(s, move, dt) {
+  if (!move) return s.player;
+  const step = CFG.PLAYER_SPEED * dt;
+  return {
+    x: clamp(s.player.x + move.x * step, -CFG.COURT_HALF_W - 1, CFG.COURT_HALF_W + 1),
+    y: clamp(s.player.y + move.y * step, 0.5, 7.5),
+  };
+}
+
+function movePlayers(s, dt, move) {
   const toPlayer = s.ball.vy > 0 && s.rally.lastHitter === 'ai';
   const toAi = s.ball.vy < 0 && s.rally.lastHitter === 'player';
   // The AI only starts moving once it has "read" the shot (its reaction time).
@@ -107,7 +117,7 @@ function movePlayers(s, dt) {
   const aTarget = aiReady ? fixTarget(receiveTarget(s, -1), -1) : toAi ? s.ai : AI_HOME;
   return {
     ...s,
-    player: moveToward(s.player, pTarget, CFG.PLAYER_SPEED * dt),
+    player: s.manual ? stickMove(s, move, dt) : moveToward(s.player, pTarget, CFG.PLAYER_SPEED * dt),
     ai: moveToward(s.ai, aTarget, aiParams(s.level).speed * dt),
   };
 }
@@ -142,7 +152,7 @@ function updateRally(s, dt, input) {
 
   const toAi = s.ball.vy < 0 && s.rally.lastHitter === 'player';
   s = { ...s, aiTimer: toAi ? s.aiTimer + dt : 0 };
-  s = movePlayers(s, dt);
+  s = movePlayers(s, dt, input.move);
 
   // Player strike. A swipe made slightly early is held for SWIPE_BUFFER seconds.
   let pending = s.pendingSwipe ? { ...s.pendingSwipe, age: s.pendingSwipe.age + dt } : null;

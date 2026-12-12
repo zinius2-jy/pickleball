@@ -5,6 +5,7 @@ import { render } from './render.js';
 import { createFx } from './fx.js';
 import { createAudio, soundsFor } from './audio.js';
 import { createStorage } from './storage.js';
+import { stickVector, zoneOf } from './stick.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -15,7 +16,7 @@ const audio = createAudio(() => settings);
 const tracker = createSwipeTracker();
 
 let best = storage.getBest();
-let state = createState({ level: best, rng: Math.random, tutorialSeen: settings.tutorialSeen });
+let state = createState({ level: best, rng: Math.random, tutorialSeen: settings.tutorialSeen, manual: !settings.autoMove });
 let layout = computeLayout(window.innerWidth, window.innerHeight);
 let input = { swipe: null, tap: false };
 const trail = [];
@@ -42,16 +43,25 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 resize();
 
-// --- touch input: first finger only; taps and swipes ---
+// --- touch input ---
+// Manual mode: a touch on the left half during play is the movement stick; the right half swipes to hit.
+// Everything else (menus, auto mode) goes to the swipe tracker: first finger only.
 const downs = new Map();
+let stick = null; // { id, ox, oy, x, y }
+const STICK_PHASES = ['serve', 'rally', 'pointEnd'];
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   audio.unlock();
+  if (state.manual && !stick && STICK_PHASES.includes(state.phase) && !layout.rotateHint && zoneOf(e.clientX, layout.w) === 'move') {
+    stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+    return;
+  }
   downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
   tracker.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 });
 canvas.addEventListener('pointerup', (e) => {
   e.preventDefault();
+  if (stick && e.pointerId === stick.id) { stick = null; return; }
   const d = downs.get(e.pointerId); downs.delete(e.pointerId);
   const swipe = tracker.up(e.pointerId, e.clientX, e.clientY, e.timeStamp);
   if (layout.rotateHint) { hintDismissed = true; layout.rotateHint = false; return; }
@@ -61,23 +71,31 @@ canvas.addEventListener('pointerup', (e) => {
   if (swipe.kind === 'hit') input.swipe = swipe;
   if (isTap || menuPhase) input.tap = true;
 });
-canvas.addEventListener('pointermove', (e) => tracker.move(e.pointerId, e.clientX, e.clientY, e.timeStamp));
-canvas.addEventListener('pointercancel', (e) => { downs.delete(e.pointerId); tracker.cancel(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => {
+  if (stick && e.pointerId === stick.id) { stick.x = e.clientX; stick.y = e.clientY; return; }
+  tracker.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+});
+canvas.addEventListener('pointercancel', (e) => {
+  if (stick && e.pointerId === stick.id) { stick = null; return; }
+  downs.delete(e.pointerId); tracker.cancel(e.pointerId);
+});
 document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) state = pause(state); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { state = pause(state); stick = null; } });
 
 // --- settings menu (DOM) ---
 const menu = document.getElementById('menu');
 const vib = document.getElementById('opt-vibrate');
 const snd = document.getElementById('opt-sound');
 const mus = document.getElementById('opt-music');
+const mov = document.getElementById('opt-move');
 const sndBtn = document.getElementById('snd');
 function syncMenu() {
   vib.textContent = `진동 ${settings.vibrate ? '켬' : '끔'}`;
   snd.textContent = `소리 ${settings.sound ? '켬' : '끔'}`;
   // mus/sndBtn may be missing if an older cached index.html is paired with this script.
+  if (mov) mov.textContent = `이동: ${settings.autoMove ? '자동' : '직접'}`;
   if (mus) mus.textContent = `음악 ${settings.music ? '켬' : '끔'}`;
   if (sndBtn) { sndBtn.textContent = settings.sound ? '🔊' : '🔇'; sndBtn.setAttribute('aria-label', settings.sound ? '소리 끄기' : '소리 켜기'); }
 }
@@ -90,6 +108,10 @@ document.getElementById('gear').addEventListener('click', () => {
 vib.addEventListener('click', () => { storage.setSettings({ vibrate: !settings.vibrate }); settings = storage.getSettings(); syncMenu(); });
 snd.addEventListener('click', toggleSound);
 if (sndBtn) sndBtn.addEventListener('click', toggleSound);
+if (mov) mov.addEventListener('click', () => {
+  storage.setSettings({ autoMove: !settings.autoMove }); settings = storage.getSettings();
+  state = { ...state, manual: !settings.autoMove }; stick = null; syncMenu();
+});
 if (mus) mus.addEventListener('click', () => { storage.setSettings({ music: !settings.music }); settings = storage.getSettings(); syncMenu(); audio.unlock(); });
 if (!navigator.vibrate) vib.hidden = true;
 syncMenu();
@@ -101,6 +123,7 @@ function frame(now) {
   if (window.innerWidth !== lastW || window.innerHeight !== lastH) resize();
   fx.update(dt);
   if (!layout.rotateHint && menu.hidden && !fx.frozen) {
+    input.move = stick ? stickVector(stick.x - stick.ox, stick.y - stick.oy) : null;
     state = update(state, dt, input);
     input = { swipe: null, tap: false };
     fx.onEvents(state.events);
@@ -114,7 +137,7 @@ function frame(now) {
   if (state.tutorialSeen && !settings.tutorialSeen) { storage.setSettings({ tutorialSeen: true }); settings = storage.getSettings(); }
 
   audio.update(state.phase, !menu.hidden || layout.rotateHint, document.hidden);
-  render(ctx, layout, state, fx, { best, t, trail });
+  render(ctx, layout, state, fx, { best, t, trail, stick });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

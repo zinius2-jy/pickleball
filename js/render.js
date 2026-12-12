@@ -1,5 +1,7 @@
 import { CFG } from './config.js';
 import { project } from './layout.js';
+import { predictLanding } from './physics.js';
+import { STICK_RADIUS } from './stick.js';
 
 const COLORS = {
   bg: '#2f6e4f',
@@ -184,6 +186,34 @@ function drawFinger(ctx, Lo, t) {
   ctx.globalAlpha = 1;
 }
 
+// Left-thumb stick: base ring where the thumb went down, knob following it.
+// With no thumb down, a faint ghost in the lower left shows where to steer.
+function drawStick(ctx, Lo, stick) {
+  const R = STICK_RADIUS;
+  let ox, oy, kx, ky, alpha;
+  if (stick) {
+    ox = stick.ox; oy = stick.oy;
+    const dx = stick.x - ox, dy = stick.y - oy, d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
+    kx = ox + dx * k; ky = oy + dy * k; alpha = 0.55;
+  } else {
+    ox = kx = Lo.w * 0.2; oy = ky = Lo.h * 0.9; alpha = 0.22;
+  }
+  ctx.globalAlpha = alpha;
+  ctx.beginPath(); ctx.arc(ox, oy, R, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(kx, ky, R * 0.45, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+// Where a ball coming to me will land: steering needs a target.
+function drawLandingMark(ctx, Lo, s) {
+  if (!s.rally || s.rally.lastHitter !== 'ai' || s.ball.vy <= 0 || s.rally.bouncesSinceHit > 0) return;
+  const land = predictLanding(s.ball);
+  if (land.y <= 0) return;
+  const p = project(Lo, land.x, land.y, 0), m = Lo.scale * p.r;
+  ctx.beginPath(); ctx.ellipse(p.sx, p.sy, m * 0.3, m * 0.12, 0, 0, Math.PI * 2);
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,255,58,0.8)'; ctx.stroke();
+}
+
 export function render(ctx, Lo, s, fx, ui) {
   const u = Math.min(Lo.w, Lo.h * 0.6) / 20;
   ctx.save();
@@ -193,6 +223,7 @@ export function render(ctx, Lo, s, fx, ui) {
   const comingToPlayer = s.rally && s.ball.vy > 0 && s.rally.lastHitter === 'ai' && s.ball.y > 0;
   const glow = comingToPlayer && Math.hypot(s.ball.x - s.player.x, s.ball.y - s.player.y) <= CFG.REACH * 1.2;
   updateAnim(s, ui.t);
+  if (s.phase === 'rally') drawLandingMark(ctx, Lo, s);
   const items = [
     { y: s.ai.y, draw: () => drawPlayer(ctx, Lo, s.ai, COLORS.ai, false, false, anim.ai, ui.t) },
     { y: s.player.y, draw: () => drawPlayer(ctx, Lo, s.player, COLORS.me, true, glow, anim.player, ui.t) },
@@ -203,6 +234,7 @@ export function render(ctx, Lo, s, fx, ui) {
   drawNet(ctx, Lo);
   for (const it of items.filter(i => i.y >= 0)) it.draw();
   ctx.restore();
+  if (s.manual && (s.phase === 'serve' || s.phase === 'rally' || s.phase === 'pointEnd')) drawStick(ctx, Lo, ui.stick);
 
   if (s.phase !== 'title') drawHud(ctx, Lo, s, fx);
 
@@ -215,7 +247,12 @@ export function render(ctx, Lo, s, fx, ui) {
       break;
     case 'tutorial':
       dim(ctx, Lo);
-      text(ctx, '위로 쓸어서 치기', Lo.w / 2, Lo.h * 0.3, u * 1.5);
+      if (s.manual) {
+        text(ctx, '왼쪽: 끌어서 움직이기', Lo.w / 2, Lo.h * 0.24, u * 1.2);
+        text(ctx, '오른쪽: 위로 쓸어서 치기', Lo.w / 2, Lo.h * 0.31, u * 1.2);
+      } else {
+        text(ctx, '위로 쓸어서 치기', Lo.w / 2, Lo.h * 0.3, u * 1.5);
+      }
       text(ctx, '짧게 = 살짝 (딩크)   길고 빠르게 = 세게', Lo.w / 2, Lo.h * 0.38, u * 0.8, '#fff', 500);
       text(ctx, '키친(네트 앞)에 떨어지는 공은', Lo.w / 2, Lo.h * 0.46, u * 0.8, '#fff', 500);
       text(ctx, '한 번 튄 다음에 쳐요', Lo.w / 2, Lo.h * 0.5, u * 0.8, '#fff', 500);
@@ -223,7 +260,7 @@ export function render(ctx, Lo, s, fx, ui) {
       text(ctx, '쓸어서 시작', Lo.w / 2, Lo.h * 0.9, u * 0.9);
       break;
     case 'serve':
-      if (s.match.server === 'player') text(ctx, '위로 쓸어서 서브', Lo.w / 2, Lo.h * 0.92, u * 0.85, '#fff', 600);
+      if (s.match.server === 'player') text(ctx, s.manual ? '오른쪽을 위로 쓸어서 서브' : '위로 쓸어서 서브', s.manual ? Lo.w * 0.68 : Lo.w / 2, Lo.h * 0.92, u * 0.85, '#fff', 600);
       break;
     case 'pointEnd': {
       const r = s.lastResult;

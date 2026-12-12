@@ -1,11 +1,11 @@
 // Offline support: cache the whole game on install, serve from cache first.
 // Files are fetched past the HTTP cache so a new CACHE name always stores the new build.
 // Bump CACHE whenever any file changes.
-const CACHE = 'pb-v4';
+const CACHE = 'pb-v5';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/main.js', 'js/game.js', 'js/config.js', 'js/court.js', 'js/physics.js', 'js/swipe.js',
-  'js/shot.js', 'js/rules.js', 'js/ai.js', 'js/layout.js', 'js/render.js', 'js/fx.js', 'js/audio.js', 'js/storage.js',
+  'js/shot.js', 'js/rules.js', 'js/ai.js', 'js/layout.js', 'js/render.js', 'js/fx.js', 'js/audio.js', 'js/stick.js', 'js/storage.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
