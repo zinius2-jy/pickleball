@@ -90,12 +90,14 @@ const vib = document.getElementById('opt-vibrate');
 const snd = document.getElementById('opt-sound');
 const mus = document.getElementById('opt-music');
 const mov = document.getElementById('opt-move');
+const gru = document.getElementById('opt-grunt');
 const sndBtn = document.getElementById('snd');
 function syncMenu() {
   vib.textContent = `진동 ${settings.vibrate ? '켬' : '끔'}`;
   snd.textContent = `소리 ${settings.sound ? '켬' : '끔'}`;
   // mus/sndBtn may be missing if an older cached index.html is paired with this script.
   if (mov) mov.textContent = `이동: ${settings.autoMove ? '자동' : '직접'}`;
+  if (gru) gru.textContent = `기합 ${settings.grunt ? '켬' : '끔'}`;
   if (mus) mus.textContent = `음악 ${settings.music ? '켬' : '끔'}`;
   if (sndBtn) { sndBtn.textContent = settings.sound ? '🔊' : '🔇'; sndBtn.setAttribute('aria-label', settings.sound ? '소리 끄기' : '소리 켜기'); }
 }
@@ -112,6 +114,7 @@ if (mov) mov.addEventListener('click', () => {
   storage.setSettings({ autoMove: !settings.autoMove }); settings = storage.getSettings();
   state = { ...state, manual: !settings.autoMove }; stick = null; syncMenu();
 });
+if (gru) gru.addEventListener('click', () => { storage.setSettings({ grunt: !settings.grunt }); settings = storage.getSettings(); syncMenu(); audio.unlock(); if (settings.grunt) audio.play('grunt-me-drive'); });
 if (mus) mus.addEventListener('click', () => { storage.setSettings({ music: !settings.music }); settings = storage.getSettings(); syncMenu(); audio.unlock(); });
 if (!navigator.vibrate) vib.hidden = true;
 syncMenu();
@@ -127,7 +130,7 @@ function frame(now) {
     state = update(state, dt, input);
     input = { swipe: null, tap: false };
     fx.onEvents(state.events);
-    for (const name of soundsFor(state.events, state)) audio.play(name);
+    for (const name of soundsFor(state.events, state, settings)) audio.play(name);
   }
   if (state.events.includes('drive')) trail.length = 0;
   trail.push({ x: state.ball.x, y: state.ball.y, z: state.ball.z });

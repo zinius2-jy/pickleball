@@ -3,8 +3,12 @@ import { soundsFor, MUSIC, musicShouldPlay } from '../js/audio.js';
 
 const st = (winner, matchWinner = null) => ({ phase: 'pointEnd', lastResult: winner ? { winner } : null, match: { winner: matchWinner } });
 
-test('dink hit makes the soft pok', () => assertEqual(soundsFor(['hit'], st()).join(), 'dink'));
-test('drive replaces the soft pok with the hard one', () => assertEqual(soundsFor(['hit', 'drive'], st()).join(), 'drive'));
+test('dink hit makes the soft pok', () => assertEqual(soundsFor(['hit'], st(), { grunt: false }).join(), 'dink'));
+test('drive replaces the soft pok with the hard one', () => assertEqual(soundsFor(['hit', 'drive'], st(), { grunt: false }).join(), 'drive'));
+const hitBy = (who) => ({ ...st(), ball: { vy: who === 'me' ? -8 : 8 } });
+test('my drive comes with a big grunt from me', () => assertEqual(soundsFor(['hit', 'drive'], hitBy('me'), { grunt: true }).join(), 'drive,grunt-me-drive'));
+test('opponent dink comes with a light grunt from the opponent', () => assertEqual(soundsFor(['hit'], hitBy('ai'), { grunt: true }).join(), 'dink,grunt-ai-dink'));
+test('grunts are on unless switched off', () => assertEqual(soundsFor(['hit'], hitBy('me')).join(), 'dink,grunt-me-dink'));
 test('bounce sound', () => assertEqual(soundsFor(['bounce'], st()).join(), 'bounce'));
 test('point sound depends on who won', () => {
   assertEqual(soundsFor(['point'], st('player')).join(), 'win-point');

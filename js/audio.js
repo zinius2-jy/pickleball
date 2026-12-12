@@ -1,9 +1,14 @@
 // All sound is synthesised with WebAudio: no files to download, works offline.
 
 // Which sounds a frame's game events should make.
-export function soundsFor(events, s) {
+// After a hit the ball heads away from the hitter: towards y<0 means I hit it.
+export function soundsFor(events, s, settings = {}) {
   const out = [];
-  if (events.includes('hit')) out.push(events.includes('drive') ? 'drive' : 'dink');
+  if (events.includes('hit')) {
+    const shot = events.includes('drive') ? 'drive' : 'dink';
+    out.push(shot);
+    if (settings.grunt !== false && s.ball) out.push(`grunt-${s.ball.vy < 0 ? 'me' : 'ai'}-${shot}`);
+  }
   if (events.includes('bounce')) out.push('bounce');
   if (events.includes('point') || events.includes('fault')) {
     const mine = s.lastResult && s.lastResult.winner === 'player';
@@ -76,6 +81,32 @@ export function createAudio(getSettings) {
     src.start(t); src.stop(t + dur + 0.02);
   }
 
+  // A tennis-style grunt: a buzzy voice (sawtooth) shaped by vowel formants, with a breathy "h" onset.
+  const VOWELS = { a: [[800, 6, 1], [1150, 8, 0.5], [2900, 10, 0.18]], u: [[550, 6, 1], [1000, 8, 0.4], [2500, 10, 0.12]] };
+  function grunt(pitch, dur, gain, vowel) {
+    const t = ctx.currentTime + 0.01;
+    const p = pitch * (0.94 + Math.random() * 0.12); // a little different every time
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(p * 1.18, t);
+    o.frequency.exponentialRampToValueAtTime(p, t + 0.05);
+    o.frequency.exponentialRampToValueAtTime(p * 0.72, t + dur);
+    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3500;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(gain, t + 0.02);
+    out.gain.setValueAtTime(gain, t + dur * 0.45);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(soft);
+    for (const [f, q, g] of VOWELS[vowel]) {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      const fg = ctx.createGain(); fg.gain.value = g * 3;
+      soft.connect(bp).connect(fg).connect(out);
+    }
+    out.connect(master);
+    o.start(t); o.stop(t + dur + 0.03);
+    hiss(t - 0.005, 0.06, gain * 0.5, 1800); // the "h"
+  }
+
   function notes(seq, gap, type, gain, lastLen) {
     const t0 = ctx.currentTime + 0.02;
     seq.forEach((n, i) => tone(t0 + i * gap, hz(n), hz(n), i === seq.length - 1 ? lastLen : gap * 1.1, type, gain));
@@ -86,6 +117,11 @@ export function createAudio(getSettings) {
     dink() { const t = ctx.currentTime; tone(t, 1050, 640, 0.07, 'sine', 0.5); hiss(t, 0.02, 0.25, 2500); },
     drive() { const t = ctx.currentTime; tone(t, 1300, 700, 0.09, 'triangle', 0.6); tone(t, 650, 380, 0.06, 'sine', 0.35); hiss(t, 0.035, 0.45, 3000); },
     bounce() { const t = ctx.currentTime; tone(t, 260, 120, 0.08, 'sine', 0.45); hiss(t, 0.015, 0.1, 800); },
+    // Me: lower voice, close by. Opponent: higher voice, farther away (quieter).
+    'grunt-me-drive'() { grunt(165, 0.3, 0.55, 'a'); },
+    'grunt-me-dink'() { grunt(175, 0.13, 0.28, 'u'); },
+    'grunt-ai-drive'() { grunt(235, 0.28, 0.32, 'a'); },
+    'grunt-ai-dink'() { grunt(245, 0.12, 0.17, 'u'); },
     'win-point'() { notes([84, 91], 0.09, 'square', 0.08, 0.22); },
     'lose-point'() { notes([76, 71], 0.11, 'triangle', 0.2, 0.25); },
     'win-match'() { notes([72, 76, 79, 84], 0.12, 'square', 0.09, 0.5); },
