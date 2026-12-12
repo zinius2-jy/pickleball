@@ -2,3 +2,4 @@
 .superpowers/
 *.log
 __pycache__/
+tests/tmp/

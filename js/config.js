@@ -9,10 +9,11 @@ export const CFG = {
   WIN_SCORE: 5,
   SERVE_EVERY: 2,
   MAX_DT: 0.05,
-  REACH: 1.0,
+  REACH: 1.4,
   REACH_Z: 2.0,
   PLAYER_SPEED: 4.5,
   DINK_T: 0.9,
-  DRIVE_T: 0.75,
+  DRIVE_T: 1.0,
   DRIVE_MIN_STRENGTH: 0.55,
+  SWIPE_BUFFER: 0.2,
 };
